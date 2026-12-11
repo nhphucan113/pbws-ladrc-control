@@ -50,7 +50,6 @@ pbws-ladrc-control/
 ├── docs/
 │   ├── bode_margin.png              # Open-loop Bode & Phase Margin plot
 │   └── step_response_comparison.png # Transient & steady-state gait disturbance rejection plot
-├── LICENSE                          # MIT License
 └── README.md
 ```
 
@@ -71,9 +70,3 @@ pbws-ladrc-control/
    ```
    - `Scope` displays **Branch 1** (2nd-order LADRC without LTD).
    - `Scope1` displays **Branch 2** (2nd-order LADRC with LTD setpoint pre-filter).
-
----
-
-## License
-
-MIT License — see [LICENSE](LICENSE).
