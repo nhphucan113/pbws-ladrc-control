@@ -1,0 +1,10 @@
+# MATLAB / Simulink generated cache
+slprj/
+*.slxc
+*.asv
+*.autosave
+*.mex*
+
+# OS
+.DS_Store
+Thumbs.db
