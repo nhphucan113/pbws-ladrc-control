@@ -1,32 +1,43 @@
-# Active Disturbance Rejection Control (LADRC) for a Partial Body Weight Support (PBWS) System
+# PBWS Force Control using Reduced-Order LADRC + LTD (MATLAB/Simulink)
 
-MATLAB/Simulink modeling, controller design, and frequency-domain stability analysis of **Linear Active Disturbance Rejection Control (LADRC)** for a **Partial Body Weight Support (PBWS)** gait-rehabilitation system — developed at **Motion Control and Applied Robotics Laboratory (WSR Lab)**, School of Electrical and Electronic Engineering (SEEE), **Hanoi University of Science and Technology (HUST)**.
-
----
-
-## Overview
-
-A Partial Body Weight Support (PBWS) winch system must maintain a constant assistive unloading force (e.g., `155 N`, ~20% body weight for a `79 kg` subject) while rejecting periodic gait-induced vertical disturbances and actuator-harness dynamics.
-
-This repository compares **three progressive control architectures** from a 5th-order patient model to a full 8th-order coupled motor–patient plant:
-
-| Module | Plant Model | Controller & Observer | Key Features |
-|---|---|---|---|
-| **`01_5th_order_ladrc/`** | 5th-order 2-mass biomechanical patient–harness model (`m1 = 26.6 kg`, `m2 = 52.4 kg`) | **5th-order LADRC** + 6th-order LESO (`wcl = 18`, `k_eso = 10`, `b0 = 316`) | Baseline full-order state-space disturbance rejection against periodic gait harmonics |
-| **`02_8th_order_full_ladrc/`** | 8th-order coupled motor (3rd-order) + patient (5th-order) plant | **8th-order LADRC** + 9th-order LESO (parameterized by `wcl`, `k`) | Full-order benchmark highlighting high-order observer tuning sensitivity |
-| **`03_8th_order_reduced_ladrc/`** *(Recommended)* | **8th-order coupled motor + patient state-space plant** (`A, B, C, P`) | **Reduced-Order 2nd-order LADRC** + 3rd-order LESO (`wc = 550`, `keso = 30`, `b0 = 4.812e7`) | **Linear Tracking Differentiator (LTD, `R = 40`)** + frequency-domain **Bode / Phase Margin** stability verification (`margin(Gol)`) |
+Design, frequency-domain stability analysis, and Simulink verification of a **2nd-order Linear Active Disturbance Rejection Controller (LADRC/ESO)** with a **Linear Tracking Differentiator (LTD)** setpoint pre-filter applied to an **8th-order Partial Body Weight Support (PBWS)** cable-driven gait-rehabilitation system.
 
 ---
 
-## Simulink Model Architectures
+## System Overview
 
-### 1. Reduced-Order 2nd-Order LADRC + LTD on the 8th-Order Coupled PBWS Plant
-![8th-Order Plant with Reduced 2nd-Order LADRC](assets/simulink_8th_order_reduced_ladrc.png)
+- **Plant (`8th-order state-space`):** Coupled actuator dynamics ($k_m = 0.0381$, $\omega_{m0} = 970\text{ rad/s}$, $\omega_{m1} = 594\text{ rad/s}$, $\zeta_m = 0.2$, $m_m = 2.26$) and 2-mass human-harness biomechanical model ($m_1 = 26.6\text{ kg}$, $m_2 = 52.4\text{ kg}$, $k_h = 14.7\text{ kN/m}$, $k_b = 22.6\text{ kN/m}$, $k_l = 400.6\text{ kN/m}$, $c_h = 316\text{ Ns/m}$, $c_b = 540\text{ Ns/m}$; Subject M1 — 20% Bias in SI units).
+- **Control Objective:** Track a constant **155 N** body-weight unloading force reference under periodic 3-harmonic gait-induced disturbances ($0.6\text{ Hz}$, $1.2\text{ Hz}$, $1.8\text{ Hz}$).
+- **Controller (`2nd-order LADRC` + `3rd-order ESO`):**
+  - Controller bandwidth: $\omega_c = 550\text{ rad/s}$
+  - Observer bandwidth: $\omega_o = k_{\text{eso}}\,\omega_c = 30 \times 550 = 16\,500\text{ rad/s}$
+  - Critical gain: $b_0 = 4.812 \times 10^7$
+- **Setpoint Pre-Filter (`LTD`):**
+  $$H_{\text{LTD}}(s) = \frac{R^2}{s^2 + 2Rs + R^2}, \quad R = 40\text{ rad/s}$$
 
-### 2. Full-Order Benchmarks (5th-Order & 8th-Order LADRC)
-| 5th-Order Plant + 5th-Order LADRC | 8th-Order Plant + 8th-Order LADRC |
-|---|---|
-| ![5th-Order LADRC](assets/simulink_5th_order_ladrc.png) | ![8th-Order Full LADRC](assets/simulink_8th_order_full_ladrc.png) |
+---
+
+## Verified Simulation & Stability Results
+
+### Frequency-Domain Stability Margins (`Code2010.m`)
+
+| Metric | Value | Frequency |
+| :--- | :---: | :---: |
+| **Gain Margin** | **18.16 dB** (`8.093`) | $\omega_{cg} = 29\,420.54\text{ rad/s}$ |
+| **Phase Margin** | **68.30°** | $\omega_{cp} = 6\,217.17\text{ rad/s}$ |
+
+![Open-Loop Bode Margin](docs/bode_margin.png)
+
+### Time-Domain Force Tracking (`plantbac8.slx`, $0\text{–}10\text{ s}$, Reference = `155 N`)
+
+| Configuration | Peak Force | Overshoot | Settling Time (2%) | Steady-State Range ($t \ge 1\text{ s}$) | Max \|Error\| | RMS Error |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **2nd-Order LADRC (No LTD)** | `181.07 N` | `16.82%` | `0.3555 s` | `154.56 – 155.64 N` | `0.644 N` (`0.42%`) | `0.2905 N` |
+| **2nd-Order LADRC + LTD ($R=40$)** | **`164.64 N`** | **`6.22%`** | **`0.3530 s`** | `154.56 – 155.64 N` | `0.644 N` (`0.42%`) | `0.2905 N` |
+
+Adding the LTD pre-filter cuts setpoint overshoot from **16.82% down to 6.22%** without slowing settling time or degrading closed-loop gait disturbance rejection.
+
+![Step Response and Gait Disturbance Rejection](docs/step_response_comparison.png)
 
 ---
 
@@ -34,57 +45,35 @@ This repository compares **three progressive control architectures** from a 5th-
 
 ```text
 pbws-ladrc-control/
-├── README.md
-├── LICENSE
-├── .gitignore
-├── assets/
-│   ├── simulink_5th_order_ladrc.png
-│   ├── simulink_8th_order_full_ladrc.png
-│   └── simulink_8th_order_reduced_ladrc.png
-├── 01_5th_order_ladrc/
-│   ├── SolieuADRC.m                    # 5th-order patient plant + 5th-order LADRC/LESO matrices
-│   └── plantbac5.slx                   # Simulink closed-loop model
-├── 02_8th_order_full_ladrc/
-│   ├── init_full_order_ladrc.m         # Parameter initialization (wcl, k)
-│   └── pbws_8th_order_full_ladrc.slx   # 8th-order plant + 8th-order LADRC Simulink model
-└── 03_8th_order_reduced_ladrc/
-    ├── Code2010.m                      # 8th-order coupled plant + 2nd-order LADRC + LTD + Bode/PM script
-    └── plantbac8.slx                   # Simulink closed-loop model with reduced-order LADRC & LTD
+├── Code2010.m                       # 8th-order PBWS plant, 2nd-order LADRC/ESO, LTD, and Bode margin script
+├── plantbac8.slx                    # Simulink model comparing LADRC (without LTD vs. with LTD) under gait disturbance
+├── docs/
+│   ├── bode_margin.png              # Open-loop Bode & Phase Margin plot
+│   └── step_response_comparison.png # Transient & steady-state gait disturbance rejection plot
+├── LICENSE                          # MIT License
+└── README.md
 ```
 
 ---
 
-## Quick Start (MATLAB / Simulink)
+## How to Run
 
-### Recommended: 2nd-Order Reduced-Order LADRC on 8th-Order Plant + Bode Analysis
-```matlab
-cd 03_8th_order_reduced_ladrc
-run('Code2010.m')       % Loads 8th-order plant (A,B,C,P), 2nd-order LADRC + LTD, and plots Bode Phase Margin
-open_system('plantbac8.slx')
-```
-
-### 5th-Order Baseline LADRC
-```matlab
-cd 01_5th_order_ladrc
-run('SolieuADRC.m')
-open_system('plantbac5.slx')
-```
-
-### 8th-Order Full-Order LADRC Benchmark
-```matlab
-cd 02_8th_order_full_ladrc
-run('init_full_order_ladrc.m')
-open_system('pbws_8th_order_full_ladrc.slx')
-```
+1. Open MATLAB (tested on **R2024b** with **Simulink** and **Control System Toolbox**).
+2. Set the repository folder as MATLAB's Current Folder.
+3. Run the initialization & frequency-analysis script:
+   ```matlab
+   run('Code2010.m')
+   ```
+4. Open and simulate the Simulink model:
+   ```matlab
+   open_system('plantbac8.slx')
+   sim('plantbac8.slx')
+   ```
+   - `Scope` displays **Branch 1** (2nd-order LADRC without LTD).
+   - `Scope1` displays **Branch 2** (2nd-order LADRC with LTD setpoint pre-filter).
 
 ---
 
-## Requirements
-- MATLAB R2023b / R2024b (or compatible)
-- Simulink & Control System Toolbox
+## License
 
----
-
-## Author & License
-- **Author:** Nguyen Huu Phuc An — Undergraduate Research Member, **WSR Lab**, School of Electrical and Electronic Engineering (SEEE), HUST.
-- Released under the [MIT License](LICENSE).
+MIT License — see [LICENSE](LICENSE).
